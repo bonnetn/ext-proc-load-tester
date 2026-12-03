@@ -33,6 +33,11 @@ jobs:
           ref: main
           fetch-depth: 0
 
+      - name: Install Protoc
+        uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Create release tag when changes are present
         id: release
         env:
