@@ -74,10 +74,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: gh workflow run binary-release.yml --ref main --field "tag=$RELEASE_TAG"
-
-      - name: Start container release
-        if: steps.release.outputs.tag != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-        run: gh workflow run container-release.yml --ref main --field "tag=$RELEASE_TAG"
