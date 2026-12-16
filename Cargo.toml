@@ -24,5 +24,5 @@ tonic = "0.14.10"
 tonic-prost = "0.14.10"
 
 [build-dependencies]
-tonic-build = "0.14.10"
+tonic-build = "0.14.11"
 tonic-prost-build = "0.14.10"
