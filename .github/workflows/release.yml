@@ -12,14 +12,51 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  detect:
+    name: Check for release-worthy changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.changes.outputs.changed }}
+      baseline: ${{ steps.changes.outputs.baseline }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compare shipped files with the latest release
+        id: changes
+        shell: bash
+        run: |
+          tags=$(git tag --list 'v*' --sort=-version:refname)
+          read -r latest_tag <<< "$tags"
+          echo "baseline=$latest_tag" >> "$GITHUB_OUTPUT"
+
+          if [[ -n "$latest_tag" ]]; then
+            if git diff --quiet "$latest_tag..HEAD" -- \
+              src/ Cargo.toml Cargo.lock README.md docs/ man/ Containerfile; then
+              echo "No release-worthy changes since $latest_tag."
+              echo "changed=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            else
+              status=$?
+              [[ "$status" == 1 ]] || exit "$status"
+            fi
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
   checks:
+    needs: detect
+    if: needs.detect.outputs.changed == 'true'
     name: Run CI checks
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
 
   release:
-    needs: checks
+    needs: [detect, checks]
     name: Release patch version
     runs-on: ubuntu-latest
     permissions:
@@ -34,23 +71,29 @@ jobs:
           fetch-depth: 0
           submodules: "true"
 
+      - name: Verify the tested commit and release baseline are still current
+        shell: bash
+        env:
+          BASELINE: ${{ needs.detect.outputs.baseline }}
+        run: |
+          tags=$(git tag --list 'v*' --sort=-version:refname)
+          read -r latest_tag <<< "$tags"
+          if [[ "$(git rev-parse HEAD)" != "$GITHUB_SHA" || "$latest_tag" != "$BASELINE" ]]; then
+            echo "::error::main or the latest release changed during CI. Rerun on current main."
+            exit 1
+          fi
+
       - name: Install Protoc
         uses: arduino/setup-protoc@v3
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Create release tag when changes are present
+      - name: Create release tag
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-
-          latest_tag=$(git tag --list 'v*' --sort=-version:refname | head -n 1)
-          if [ -n "$latest_tag" ] && git diff --quiet "$latest_tag..HEAD" --             src/ Cargo.toml Cargo.lock README.md docs/ man/ Containerfile; then
-            echo "No release-worthy changes found since $latest_tag."
-            exit 0
-          fi
 
           current_version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)
           IFS=. read -r major minor patch <<<"$current_version"
