@@ -1,4 +1,4 @@
-FROM rust:1.101-bookworm@sha256:6fab2a61fbff416acfa31f0df299e4a6b377d48a7685932f79e1b947ad83b581 AS builder
+FROM rust:1.101-bookworm@sha256:2c873f08f668851095c2df73442a1a3097ba696d5a3ad46b05b52b69cf6b2e19 AS builder
 
 WORKDIR /usr/src/ext-proc-load-tester
 
