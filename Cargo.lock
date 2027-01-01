@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "ext-proc-load-tester"
-version = "0.1.48"
+version = "0.1.49"
 dependencies = [
  "clap",
  "futures",
